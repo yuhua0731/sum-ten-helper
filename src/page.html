@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; img-src blob: data:; worker-src blob:; connect-src 'none'">
+<title>合十助手 · 全盘路线规划</title>
+<link rel="icon" href="data:,">
+<style>
+/* STYLE */
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v4a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v1"/></symbol>
+<symbol id="crop" viewBox="0 0 24 24"><path d="M6 3v13a2 2 0 0 0 2 2h13M3 6h13a2 2 0 0 1 2 2v13"/></symbol>
+</defs></svg>
+<header><div class="brand"><span class="logo">10</span>合十助手</div>
+<span class="privacy"><svg><use href="#lock"/></svg>截图仅在本机处理</span>
+<button id="restart" class="sub" hidden><svg><use href="#upload"/></svg>换一张图</button></header>
+<input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<main>
+<section id="home">
+<div class="intro">
+  <div class="art" aria-hidden="true">
+    <div class="tiles">
+      <i>7</i><i></i><i>5</i><i>1</i>
+      <i>4</i><i>2</i><i>3</i><i>8</i>
+      <i>9</i><i>1</i><i>4</i><i></i>
+      <i></i><i>6</i><i>2</i><i>5</i>
+      <b></b>
+    </div>
+  </div>
+  <div class="copy">
+    <h1>导入棋盘截图</h1>
+    <p>识别数字，规划整局路线。<br>每步框出和为 10 的区域，尽量多消棋子。</p>
+    <button class="primary" id="choose"><svg><use href="#upload"/></svg>选择截图</button>
+    <div class="tip">也可拖放图片，或按 <kbd id="mod">⌘</kbd> <kbd>V</kbd> 粘贴</div>
+    <button class="plain" id="example">查看示例盘面 <svg><use href="#next"/></svg></button>
+  </div>
+</div>
+<p class="rule">适用于消除后原地留空、可以跨空格框选的棋盘</p>
+</section>
+
+<section id="cropper" hidden>
+<div class="sheet cropbox">
+  <div id="surface"><canvas id="adjust"></canvas></div>
+  <div class="side">
+    <h2>框出棋盘</h2>
+    <p id="cropMsg"></p>
+    <p>拖动四角调整，或重新拉框。让网格线落在棋子之间，尽量避开外框。</p>
+    <div class="dims"><label>行数<input type="number" id="rows" min="1" max="24" step="1" inputmode="numeric"></label>
+    <label>列数<input type="number" id="cols" min="1" max="24" step="1" inputmode="numeric"></label></div>
+    <div class="actions"><button id="cancelCrop" class="sub">取消</button><button id="read" class="primary">识别数字</button></div>
+  </div>
+</div>
+</section>
+
+<section id="editor" hidden>
+  <div class="sheet">
+    <div class="heading"><h2>校对棋盘 <small id="size"></small></h2>
+      <button id="togglePhoto" class="plain" hidden>查看原图</button><button id="recrop" class="sub"><svg><use href="#crop"/></svg>调整范围</button></div>
+    <div id="compare">
+      <div id="source"><div class="caption">原图</div>
+       <div id="photo"><canvas id="original"></canvas><b id="focusCell" hidden></b></div>
+      </div>
+      <div id="digits"><div class="caption" id="editLabel">识别结果</div><div id="inputs" class="grid"></div></div>
+    </div>
+    <div class="foot"><div class="hints"><div id="warn"></div><div>点格子修改数字，输入 0 表示空格。</div></div>
+      <button class="primary" id="plan">规划路线 <svg><use href="#next"/></svg></button></div>
+  </div>
+</section>
+
+<section id="solution" hidden>
+  <div class="sheet routing">
+    <div class="diagram">
+      <div id="map">
+        <div id="axisX"></div><div id="axisY"></div>
+        <div id="board" class="grid"></div>
+        <div id="selection" aria-hidden="true"></div>
+      </div>
+    </div>
+    <div class="side stats">
+      <div class="heading"><span id="badge"></span><button id="edit" class="plain">返回校对</button></div>
+      <div class="metric">可消 <b id="score">–</b><span id="all"></span></div>
+      <div class="line details"><div id="meta"></div><button class="plain" id="mode" hidden>逐步查看</button></div>
+      <div id="running">
+        <div class="pulse"></div>
+        <p id="progress" aria-live="polite"></p>
+        <button id="stop" class="primary">采用当前路线</button>
+      </div>
+      <div id="following" hidden>
+        <div class="line"><span id="step"></span><span id="left"></span></div>
+        <input type="range" id="position" aria-label="跳转到步骤" min="0" step="1">
+        <div id="coords"></div>
+        <div id="equation"></div>
+        <div class="actions"><button class="sub" id="prev">上一步</button><button class="primary" id="go">下一步</button></div>
+        <div id="keys">按 ← / → 切换，空格前进</div>
+        <button class="plain" id="longer">继续寻找更优解 <svg><use href="#next"/></svg></button>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<div role="alert" id="error" hidden></div>
+<div id="drop" hidden>松开以导入截图</div>
+<script type="text/plain" id="engine">
+/* WORKER */
+</script>
+<script>
+'use strict'
+/* MODULES */
+</script>
+</body></html>
